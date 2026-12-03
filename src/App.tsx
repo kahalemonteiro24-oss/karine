@@ -18,6 +18,8 @@ export default function App() {
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
   const [notice, setNotice] = useState("");
+  const [googleConnected, setGoogleConnected] = useState(false);
+  const [whatsPhone, setWhatsPhone] = useState("");
 
   useEffect(() => {
     if (!supabase) { setSessionReady(true); return; }
@@ -58,6 +60,25 @@ export default function App() {
     if (!supabase) return;
     const { error } = await supabase.auth.signUp({ email: authEmail, password: authPassword });
     setNotice(error ? error.message : "Cadastro enviado. Confira seu e-mail para confirmar a conta.");
+  }
+  useEffect(() => {
+    if (!supabase || !userEmail) return;
+    supabase.functions.invoke("google-calendar", { body: { action: "status" } }).then(({ data }) => setGoogleConnected(Boolean(data?.connected)));
+    supabase.from("profiles").select("phone").single().then(({ data }) => setWhatsPhone(data?.phone ?? ""));
+  }, [userEmail]);
+
+  async function connectGoogle() {
+    if (!supabase) return;
+    const { data, error } = await supabase.functions.invoke("google-calendar", { body: { action: "connect_url" } });
+    if (error || !data?.url) { setNotice(data?.error || error?.message || "Não foi possível iniciar a conexão Google."); return; }
+    window.location.assign(data.url);
+  }
+  async function saveWhatsPhone() {
+    if (!supabase) return;
+    const normalized = whatsPhone.replace(/\\D/g, "");
+    if (normalized && !/^55\\d{10,13}$/.test(normalized)) { setNotice("Use o formato internacional: 55 + DDD + número."); return; }
+    const { error } = await supabase.from("profiles").update({ phone: normalized || null });
+    setNotice(error ? error.message : "Número do WhatsApp salvo.");
   }
   async function addTask(event: React.FormEvent) {
     event.preventDefault();
@@ -108,7 +129,7 @@ export default function App() {
           <form onSubmit={signIn} className="auth-form">
             <input type="email" placeholder="Seu e-mail" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} required />
             <input type="password" placeholder="Sua senha" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} minLength={6} required />
-            <div className="auth-buttons"><button className="primary" type="submit">Entrar</button><button className="secondary" type="button" onClick={(e) => { const form = e.currentTarget.form; if (form?.reportValidity()) void signUp(new Event("submit") as unknown as React.FormEvent); }}>Criar conta</button></div>
+            <div className="auth-buttons"><button className="primary" type="submit">Entrar</button><button className="secondary" type="button" onClick={() => { if (authEmail && authPassword.length >= 6) void supabase?.auth.signUp({ email: authEmail, password: authPassword }).then(({ error }) => setNotice(error ? error.message : "Cadastro enviado. Confira seu e-mail.")); else setNotice("Informe e-mail e senha com pelo menos 6 caracteres."); }}>Criar conta</button></div>
           </form>
         </section> : <section className="workspace">
           <div className="welcome-row"><div><p className="eyebrow">SEU PAINEL</p><h2>Vamos deixar o dia mais leve.</h2></div><span className="signed-in">Conectado como {userEmail}</span></div>
@@ -122,8 +143,8 @@ export default function App() {
               <form className="quick-add" onSubmit={addShoppingItem}><input value={shoppingText} onChange={(e) => setShoppingText(e.target.value)} placeholder="Adicionar item..." /><button aria-label="Adicionar item"><Plus size={18}/></button></form>
               <div className="item-list">{shopping.map((item) => <div className="list-item" key={item.id}><span className={item.purchased ? "check done" : "check"}>{item.purchased && <Check size={13}/>}</span><span>{item.name}</span></div>)}{shopping.length === 0 && <p className="empty">Sua lista aparecerá aqui.</p>}</div>
             </article>
-            <article className="panel small-panel"><span className="panel-icon blue"><CalendarDays /></span><h3>Agenda</h3><p>Integração com Google Agenda na próxima etapa.</p></article>
-            <article className="panel small-panel"><span className="panel-icon green"><Wallet /></span><h3>Orçamentos</h3><p>Organize seus pedidos e compare valores.</p></article>
+            <article className="panel small-panel"><span className="panel-icon blue"><CalendarDays /></span><h3>Google Agenda</h3><p>{googleConnected ? "Conta Google conectada." : "Conecte sua conta para sincronizar compromissos."}</p><button className="secondary integration-button" onClick={() => void connectGoogle()}>{googleConnected ? "Reconectar Google" : "Conectar Google Agenda"}</button></article>
+            <article className="panel small-panel"><span className="panel-icon green"><MessageCircle /></span><h3>WhatsApp</h3><p>Cadastre seu número com DDI e DDD para vincular a conta.</p><div className="quick-add"><input value={whatsPhone} onChange={(e) => setWhatsPhone(e.target.value)} placeholder="55 + DDD + número" /><button type="button" aria-label="Salvar WhatsApp" onClick={() => void saveWhatsPhone()}><Check size={18}/></button></div></article>
           </div>
           <div className="coming-soon"><CheckCircle2 size={18}/> Seu espaço pessoal está pronto para evoluir.</div>
         </section>}
