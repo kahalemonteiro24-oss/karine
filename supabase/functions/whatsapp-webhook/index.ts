@@ -8,7 +8,7 @@ async function valid(raw:string,sig:string|null,secret:string) {
  if(h.length!==got.length) return false; let diff=0; for(let i=0;i<h.length;i++) diff|=h.charCodeAt(i)^got.charCodeAt(i); return diff===0;
 }
 async function send(to:string,text:string) {
- const v=Deno.env.get("WHATSAPP_GRAPH_VERSION")||"v23.0", id=Deno.env.get("WHATSAPP_PHONE_NUMBER_ID")!, token=Deno.env.get("WHATSAPP_ACCESS_TOKEN")!;
+ const v=Deno.env.get("WHATSAPP_GRAPH_VERSION")||"v27.0", id=Deno.env.get("WHATSAPP_PHONE_NUMBER_ID")!, token=Deno.env.get("WHATSAPP_ACCESS_TOKEN")!;
  const r=await fetch("https://graph.facebook.com/"+v+"/"+id+"/messages",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",to,type:"text",text:{body:text}})});
  if(!r.ok) console.error("WhatsApp send failed",r.status,await r.text());
 }
