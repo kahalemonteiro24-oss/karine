@@ -1,25 +1,20 @@
-# KARINE — MVP
+# KARINE — Assistente pessoal
 
-Assistente pessoal com interface web, Supabase e integração planejada com WhatsApp e Google Agenda.
+Aplicação React + Vite com Supabase, preparada para integração com WhatsApp Business Cloud API e Google Agenda.
 
-## Estado atual
+## Supabase atual
 
-- Frontend React + Vite.
-- Projeto Supabase criado em São Paulo.
-- Migration inicial com perfis, tarefas, eventos, listas de compras, orçamentos, integrações e histórico.
-- Edge Function de webhook WhatsApp em código-fonte, com verificação da Meta, validação HMAC e interpretação de comandos via Gemini.
-- Edge Function Google Calendar ainda é um esqueleto autenticado. OAuth, refresh tokens e operações na Agenda precisam ser implementados.
-- Nenhuma integração externa está ativa por este repositório ainda.
+- Projeto: `KARINE`
+- Região: São Paulo
+- Project ref: `sruhzilrzzhbgycsesnh`
+- URL: `https://sruhzilrzzhbgycsesnh.supabase.co`
+- Chave publishable: disponível no `.env.example`.
 
-## Requisitos
-
-- Node.js 20+
-- Projeto Supabase
-- Conta Google Cloud para Calendar API
-- Conta Meta Developer / WhatsApp Business Platform para WhatsApp
-- Chave Gemini (Free tier sujeito a limites e condições de privacidade)
+O banco contém perfis, tarefas, eventos, listas e itens de compras, orçamentos, integrações e histórico de conversas. RLS está habilitado nas tabelas expostas.
 
 ## Rodar localmente
+
+Requisitos: Node.js 20+.
 
 ```bash
 npm install
@@ -27,81 +22,60 @@ cp .env.example .env
 npm run dev
 ```
 
-Edite o `.env` com a URL e a chave publishable do Supabase.
+Variáveis:
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-## Banco de dados
+Nunca use a service role key no frontend.
 
-A migration está em `supabase/migrations/202612030001_karine_initial_schema.sql`.
+## Edge Functions implantadas
 
-O projeto Supabase já recebeu a estrutura correspondente. Para outros ambientes, use Supabase CLI:
+- Google Agenda: `https://sruhzilrzzhbgycsesnh.supabase.co/functions/v1/google-calendar`
+- WhatsApp: `https://sruhzilrzzhbgycsesnh.supabase.co/functions/v1/whatsapp-webhook`
 
-```bash
-supabase link --project-ref uqglzepblawdlyuqshhr
-supabase db push
-```
+### Secrets no Supabase
 
-## Edge Functions
+Configure em Supabase Dashboard → Edge Functions → Secrets.
 
-Os fontes estão em `supabase/functions`. Antes de implantar, configure os secrets no Supabase. Não coloque tokens privados neste repositório.
+Google Agenda:
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `GOOGLE_OAUTH_STATE_SECRET` — segredo aleatório forte, mínimo 32 caracteres
+- `GOOGLE_TOKEN_ENCRYPTION_KEY` — outro segredo aleatório forte
+- `GOOGLE_REDIRECT_URI` — `https://sruhzilrzzhbgycsesnh.supabase.co/functions/v1/google-calendar`
+- `SUPABASE_SERVICE_ROLE_KEY` — chave secreta do próprio projeto (somente Edge Functions)
 
 WhatsApp:
+- `WHATSAPP_VERIFY_TOKEN`
+- `WHATSAPP_APP_SECRET`
+- `WHATSAPP_ACCESS_TOKEN`
+- `WHATSAPP_PHONE_NUMBER_ID`
+- `WHATSAPP_GRAPH_VERSION` — opcional, padrão `v27.0`
+- `GEMINI_API_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
 
-```bash
-supabase functions deploy whatsapp-webhook
-```
+### Google Cloud
 
-Google Calendar:
+Ative Google Calendar API, configure OAuth Client do tipo Web e adicione este Authorized redirect URI:
+`https://sruhzilrzzhbgycsesnh.supabase.co/functions/v1/google-calendar`
 
-```bash
-supabase functions deploy google-calendar
-```
+Se o app estiver em modo de teste, inclua a conta Google em usuários de teste. Após cadastrar os secrets, clique em Conectar Google Agenda na KARINE.
 
-A função Calendar é apenas um ponto de partida e não deve ser considerada uma integração concluída.
+### Meta WhatsApp
 
-## Segurança e custos
+Configure o webhook no Meta Developers:
+`https://sruhzilrzzhbgycsesnh.supabase.co/functions/v1/whatsapp-webhook`
 
-- Nunca exponha service-role key, access tokens ou client secrets no frontend ou no Git.
-- A chave publishable do Supabase é própria para uso público com RLS habilitado.
-- O uso gratuito do Gemini tem limites e condições específicas; evite enviar dados sensíveis.
-- A WhatsApp Business Platform pode cobrar por conversas/mensagens conforme as regras e tarifas vigentes da Meta.
-- O MVP não deve ser considerado pronto para produção antes de testes, revisão de segurança e conclusão do OAuth do Google.
+Use o token definido em `WHATSAPP_VERIFY_TOKEN` e assine o evento `messages`. Cadastre o telefone na KARINE com DDI + DDD + número.
 
+## Status
 
-## Integrações — configuração obrigatória
+- Banco e políticas RLS: criados.
+- Edge Functions: implantadas e ativas.
+- Credenciais externas: ainda precisam ser cadastradas no Supabase.
+- Google OAuth e WhatsApp: dependem de configuração externa.
+- Frontend: precisa receber as variáveis de ambiente na hospedagem e passar por build/deploy.
 
-As Edge Functions já estão implantadas no projeto Supabase. Para ativar as conexões, configure os secrets em **Supabase Dashboard → Edge Functions → Secrets**. Não os coloque no GitHub nem os envie pelo chat.
+## Custos e privacidade
 
-### Google Agenda
-
-1. No Google Cloud Console, crie/selecione um projeto e habilite **Google Calendar API**.
-2. Configure a tela de consentimento OAuth e crie um OAuth Client ID do tipo **Web application**.
-3. Cadastre este URI em Authorized redirect URIs:
-   `https://uqglzepblawdlyuqshhr.supabase.co/functions/v1/google-calendar`
-4. Cadastre estes secrets no Supabase:
-   - `GOOGLE_CLIENT_ID`
-   - `GOOGLE_CLIENT_SECRET`
-   - `GOOGLE_OAUTH_STATE_SECRET` — segredo aleatório forte (32+ caracteres)
-   - `GOOGLE_TOKEN_ENCRYPTION_KEY` — segredo aleatório forte, diferente do anterior
-   - `GOOGLE_REDIRECT_URI` — o URI acima
-5. Entre na KARINE e clique em **Conectar Google Agenda**.
-
-A integração usa OAuth, refresh token criptografado em AES-GCM e permite consultar, criar e excluir eventos pelo backend. A conta precisa conceder os escopos de calendário solicitados.
-
-### WhatsApp Business Cloud API
-
-1. Crie um app em Meta for Developers e adicione o produto WhatsApp.
-2. Configure o webhook para:
-   `https://uqglzepblawdlyuqshhr.supabase.co/functions/v1/whatsapp-webhook`
-3. Defina um token de verificação próprio e assine o campo `messages`.
-4. Cadastre estes secrets no Supabase:
-   - `WHATSAPP_VERIFY_TOKEN`
-   - `WHATSAPP_APP_SECRET`
-   - `WHATSAPP_ACCESS_TOKEN`
-   - `WHATSAPP_PHONE_NUMBER_ID`
-   - `WHATSAPP_GRAPH_VERSION` (opcional; padrão atual no código: `v27.0`)
-   - `GEMINI_API_KEY`
-5. Na KARINE, salve o telefone com DDI e DDD, por exemplo `55 + DDD + número`. O número deve corresponder ao WhatsApp que enviará mensagens.
-
-A função valida a assinatura HMAC da Meta, evita processar IDs de mensagem repetidos e usa Gemini para classificar tarefas e itens de compra. A Meta pode cobrar pelo uso da WhatsApp Business Platform conforme a categoria, país e regras vigentes.
-
-**Importante:** as funções estão implantadas, mas a integração só fica operacional depois de inserir credenciais válidas e concluir os cadastros externos. Não compartilhe tokens privados no chat ou no repositório.
+O projeto pode começar no plano gratuito do Supabase, sujeito aos limites vigentes. WhatsApp Business Platform pode gerar cobranças da Meta. Gemini está sujeito aos limites e termos do plano utilizado. Não envie dados sensíveis para modelos externos.
