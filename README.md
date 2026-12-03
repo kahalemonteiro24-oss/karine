@@ -98,7 +98,7 @@ A integração usa OAuth, refresh token criptografado em AES-GCM e permite consu
    - `WHATSAPP_APP_SECRET`
    - `WHATSAPP_ACCESS_TOKEN`
    - `WHATSAPP_PHONE_NUMBER_ID`
-   - `WHATSAPP_GRAPH_VERSION` (opcional; padrão atual no código: `v23.0`)
+   - `WHATSAPP_GRAPH_VERSION` (opcional; padrão atual no código: `v27.0`)
    - `GEMINI_API_KEY`
 5. Na KARINE, salve o telefone com DDI e DDD, por exemplo `55 + DDD + número`. O número deve corresponder ao WhatsApp que enviará mensagens.
 
